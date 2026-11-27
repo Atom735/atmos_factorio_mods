@@ -295,6 +295,12 @@ end
 local function ensure_top_button(player)
   local flow = mod_gui.get_button_flow(player)
   local button = flow[TOP_BUTTON_NAME]
+  if not player.mod_settings["atmos-auto-heal-show-top-button"].value then
+    if button then
+      button.destroy()
+    end
+    return
+  end
   if not button then
     button = flow.add({
       type = "sprite-button",
@@ -420,5 +426,15 @@ script.on_event(defines.events.on_gui_click, function(event)
     destroy_panel(player)
   elseif tags.aah == "panel-button" then
     toggle_panel(player)
+  end
+end)
+
+script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
+  if not event.player_index or event.setting ~= "atmos-auto-heal-show-top-button" then
+    return
+  end
+  local player = game.get_player(event.player_index)
+  if player then
+    ensure_top_button(player)
   end
 end)

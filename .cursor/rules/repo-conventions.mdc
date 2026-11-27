@@ -41,3 +41,4 @@ Monorepo for Factorio mod development (target: Factorio **2.1**).
 
 - Follow the `factorio-2.1-modding` skill for prototypes, data lifecycle, and 2.1 API changes.
 - Follow the `factorio-mod-packaging` skill when building portal zip releases.
+- Mods with a top `mod_gui` button must include a per-player hide setting — see rule `mod-gui-top-button`.

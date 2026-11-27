@@ -339,6 +339,12 @@ end
 local function update_top_button(player)
   local flow = mod_gui.get_button_flow(player)
   local button = flow[TOP_BUTTON]
+  if not player.mod_settings["atmos-faster-start-show-top-button"].value then
+    if button then
+      button.destroy()
+    end
+    return
+  end
   if not button then
     button = flow.add({
       type = "sprite-button",
@@ -878,6 +884,15 @@ script.on_event(defines.events.on_gui_closed, function(event)
 end)
 
 script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
+  if event.setting == "atmos-faster-start-show-top-button" then
+    if event.player_index then
+      local player = game.get_player(event.player_index)
+      if player then
+        update_top_button(player)
+      end
+    end
+    return
+  end
   if string.find(event.setting, "atmos-faster-start-", 1, true) then
     for _, player in pairs(game.players) do
       update_frame(player)

@@ -1,5 +1,12 @@
 data:extend({
   {
+    type = "bool-setting",
+    name = "atmos-auto-heal-show-top-button",
+    setting_type = "runtime-per-user",
+    default_value = true,
+    order = "a0",
+  },
+  {
     type = "int-setting",
     name = "atmos-auto-heal-threshold",
     setting_type = "runtime-per-user",

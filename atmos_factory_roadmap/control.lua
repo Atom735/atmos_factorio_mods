@@ -203,8 +203,18 @@ local function player_data(player)
 end
 
 local function ensure_button(player)
+  if not player or not player.valid then
+    return
+  end
   local flow = mod_gui.get_button_flow(player)
-  if not flow[BUTTON] then
+  local button = flow[BUTTON]
+  if not player.mod_settings["atmos-roadmap-show-top-button"].value then
+    if button then
+      button.destroy()
+    end
+    return
+  end
+  if not button then
     flow.add({
       type = "sprite-button",
       name = BUTTON,
@@ -349,4 +359,11 @@ script.on_event(defines.events.on_gui_click, function(event)
     player_data(player).follow = true
     refresh(player)
   end
+end)
+
+script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
+  if not event.player_index or event.setting ~= "atmos-roadmap-show-top-button" then
+    return
+  end
+  ensure_button(game.get_player(event.player_index))
 end)

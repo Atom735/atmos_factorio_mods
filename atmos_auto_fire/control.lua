@@ -1256,6 +1256,12 @@ local function ensure_top_button(player)
   end
   local flow = mod_gui.get_button_flow(player)
   local button = flow[BUTTON_NAME]
+  if not player.mod_settings["atmos-auto-fire-show-top-button"].value then
+    if button then
+      button.destroy()
+    end
+    return
+  end
   if not button then
     button = flow.add({
       type = "sprite-button",
@@ -1611,5 +1617,15 @@ script.on_event(defines.events.on_gui_closed, function(event)
   local element = event.element
   if element and element.valid and element.name == FRAME_NAME then
     element.destroy()
+  end
+end)
+
+script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
+  if not event.player_index or event.setting ~= "atmos-auto-fire-show-top-button" then
+    return
+  end
+  local player = game.get_player(event.player_index)
+  if player then
+    ensure_top_button(player)
   end
 end)

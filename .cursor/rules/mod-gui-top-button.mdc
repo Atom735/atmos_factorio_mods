@@ -1,0 +1,26 @@
+---
+description: Mods with a top mod-gui button must offer a per-player hide setting
+alwaysApply: true
+---
+
+# Top mod-gui button visibility
+
+Any Atmos mod that adds a button via `mod_gui.get_button_flow` must also offer a **runtime-per-user** setting to hide it.
+
+## Required pattern
+
+1. Setting name: `<mod-prefix>-show-top-button` (bool, default `true`).
+2. Locales EN + RU: `[mod-setting-name]` + `[mod-setting-description]` (mention that keybinds/commands still work).
+3. In the ensure/update button function:
+   - if setting is `false` → destroy the button if it exists and return;
+   - if `true` → create/update as usual.
+4. Handle `on_runtime_mod_setting_changed` for that setting and refresh the button immediately (no reload).
+
+## Do not
+
+- Do **not** add a setting to hide the bottom **shortcut bar** button — players can unpin those themselves in vanilla.
+- Do not rely only on startup settings for this; it must be changeable mid-game per player.
+
+## Reference
+
+See `atmos_enemy_range_visualizer` (`atmos-enemy-range-show-top-button`) for the canonical implementation.

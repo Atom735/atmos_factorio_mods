@@ -1,5 +1,12 @@
 data:extend({
   {
+    type = "bool-setting",
+    name = "atmos-faster-start-show-top-button",
+    setting_type = "runtime-per-user",
+    default_value = true,
+    order = "a0",
+  },
+  {
     type = "int-setting",
     name = "atmos-faster-start-points",
     setting_type = "runtime-global",
