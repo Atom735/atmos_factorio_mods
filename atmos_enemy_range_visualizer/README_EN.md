@@ -6,6 +6,7 @@ Factorio **2.1** mod that draws attack-range circles around **enemy** worms, tur
 
 - Toggle via shortcut bar or **Ctrl+Shift+R**
 - Settings panel: **Ctrl+Shift+E** or the worm button (gear badge) in the mod button bar (enable, mode, style, lines, category filters)
+- Per-player Mod setting to show/hide the top toolbar button (Ctrl+Shift+E still works)
 - Display modes: **Area** (all nearby enemy ranges) or **Hover** (selected enemy under the cursor — like [Range Indicators](https://mods.factorio.com/mod/rangeindicators_ht))
 - Hover snap radius: `0` = exact hover; above `0` = nearest matching enemy near the cursor (slider in the panel)
 - Styles: **filled**, **outline**, **filled + outline**

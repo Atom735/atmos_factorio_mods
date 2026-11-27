@@ -1,5 +1,11 @@
 data:extend({
   {
+    type = "bool-setting",
+    name = "atmos-enemy-range-show-top-button",
+    setting_type = "runtime-per-user",
+    default_value = true,
+  },
+  {
     type = "string-setting",
     name = "atmos-enemy-range-display-mode",
     setting_type = "runtime-per-user",

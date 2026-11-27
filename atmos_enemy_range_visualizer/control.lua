@@ -3,6 +3,7 @@ local mod_gui = require("mod-gui")
 
 local PANEL_NAME = "atmos-enemy-range-panel"
 local TOP_BUTTON_NAME = "atmos-enemy-range-top-button"
+local SHORTCUT_NAME = "atmos-enemy-range-toggle"
 local UPDATE_NTH_TICK = 20
 local MOVE_EPS2 = 0.25 -- squared tiles; skip rescans for tiny movement
 
@@ -573,9 +574,19 @@ local function sync_panel_enabled(player, enabled)
   end
 end
 
+local function want_top_button(player)
+  return player.mod_settings["atmos-enemy-range-show-top-button"].value
+end
+
 local function ensure_top_button(player)
   local flow = mod_gui.get_button_flow(player)
   local button = flow[TOP_BUTTON_NAME]
+  if not want_top_button(player) then
+    if button then
+      button.destroy()
+    end
+    return
+  end
   if not button then
     button = flow.add({
       type = "sprite-button",
@@ -597,7 +608,7 @@ local function set_enabled(player, enabled)
     state.style = player.mod_settings["atmos-enemy-range-style"].value
   end
   get_display_mode(player, state)
-  player.set_shortcut_toggled("atmos-enemy-range-toggle", state.enabled)
+  player.set_shortcut_toggled(SHORTCUT_NAME, state.enabled)
   if not state.enabled then
     invalidate_visuals(player, state)
   else
@@ -840,7 +851,7 @@ script.on_configuration_changed(function()
     local state = player_state(player.index)
     state.enemy_forces = nil
     state.render_cache = nil
-    player.set_shortcut_toggled("atmos-enemy-range-toggle", state.enabled)
+    player.set_shortcut_toggled(SHORTCUT_NAME, state.enabled)
     ensure_top_button(player)
     if state.enabled then
       refresh_player(player, true)
@@ -980,6 +991,11 @@ script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
   end
 
   local state = player_state(player.index)
+  if event.setting == "atmos-enemy-range-show-top-button" then
+    ensure_top_button(player)
+    return
+  end
+
   if event.setting == "atmos-enemy-range-style" then
     state.style = player.mod_settings["atmos-enemy-range-style"].value
   elseif event.setting == "atmos-enemy-range-display-mode" then
@@ -1033,7 +1049,7 @@ script.on_event(defines.events.on_player_joined_game, function(event)
   end
   local state = player_state(player.index)
   state.enemy_forces = nil
-  player.set_shortcut_toggled("atmos-enemy-range-toggle", state.enabled)
+  player.set_shortcut_toggled(SHORTCUT_NAME, state.enabled)
   ensure_top_button(player)
   if state.enabled then
     refresh_player(player, true)
