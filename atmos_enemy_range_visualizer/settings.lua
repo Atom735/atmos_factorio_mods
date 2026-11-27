@@ -1,6 +1,21 @@
 data:extend({
   {
     type = "string-setting",
+    name = "atmos-enemy-range-display-mode",
+    setting_type = "runtime-per-user",
+    default_value = "area",
+    allowed_values = { "area", "hover" },
+  },
+  {
+    type = "double-setting",
+    name = "atmos-enemy-range-hover-radius",
+    setting_type = "runtime-per-user",
+    default_value = 0,
+    minimum_value = 0,
+    maximum_value = 32,
+  },
+  {
+    type = "string-setting",
     name = "atmos-enemy-range-style",
     setting_type = "runtime-per-user",
     default_value = "outline",

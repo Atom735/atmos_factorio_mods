@@ -1,4 +1,25 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.3.1
+Date: 2026-11-27
+  Features:
+    - Hover mode also uses the player's shot aim point (shooting_state) while firing, not only cursor selection.
+---------------------------------------------------------------------------------------------------
+Version: 1.3.0
+Date: 2026-11-27
+  Features:
+    - Hover snap radius slider (0 = exact hover; above 0 = nearest matching enemy near the cursor anchor).
+---------------------------------------------------------------------------------------------------
+Version: 1.2.1
+Date: 2026-11-27
+  Bugfixes:
+    - Fixed crash on load: any_area_enabled no longer accesses game during on_load.
+---------------------------------------------------------------------------------------------------
+Version: 1.2.0
+Date: 2026-11-27
+  Features:
+    - Display mode: Area (all nearby enemy ranges) or Hover (only the selected enemy under the cursor, like classic Range Indicators).
+    - Mode buttons in the settings panel; top-bar icon shows a crosshair badge in Hover mode.
+---------------------------------------------------------------------------------------------------
 Version: 1.1.1
 Date: 2026-11-12
   Changes:

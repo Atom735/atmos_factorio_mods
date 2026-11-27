@@ -56,6 +56,8 @@ local function player_state(player_index)
     overlays = {},
     panel_open = false,
     style = nil,
+    display_mode = nil,
+    hover_radius = nil,
     categories = nil,
     render_cache = nil,
     last_x = nil,
@@ -92,6 +94,34 @@ local function get_show_lines(player, state)
     state.show_lines = player.mod_settings["atmos-enemy-range-show-lines"].value
   end
   return state.show_lines
+end
+
+local function get_display_mode(player, state)
+  if state.display_mode == nil then
+    state.display_mode = player.mod_settings["atmos-enemy-range-display-mode"].value
+  end
+  return state.display_mode
+end
+
+local function get_hover_radius(player, state)
+  if state.hover_radius == nil then
+    state.hover_radius = player.mod_settings["atmos-enemy-range-hover-radius"].value
+  end
+  return state.hover_radius
+end
+
+local function format_hover_radius(radius)
+  if radius <= 0 then
+    return { "atmos-enemy-range.hover-radius-exact" }
+  end
+  return { "atmos-enemy-range.hover-radius-value", string.format("%.1f", radius) }
+end
+
+local function settings_sprite_for_mode(mode)
+  if mode == "hover" then
+    return "virtual-signal/atmos-enemy-range-settings-hover"
+  end
+  return "virtual-signal/atmos-enemy-range-settings-area"
 end
 
 local function ensure_category_overrides(player, state)
@@ -159,6 +189,7 @@ local function rebuild_render_cache(player, state)
     line_colors = line_colors,
     line_width = settings["atmos-enemy-range-line-width"].value,
     types = types,
+    display_mode = get_display_mode(player, state),
   }
 end
 
@@ -231,6 +262,21 @@ local function enemy_forces_for(player, state)
   return result
 end
 
+local function entity_matches_filters(player, entity, state)
+  if not (entity and entity.valid) then
+    return false, nil
+  end
+  local category = CATEGORY_BY_TYPE[entity.type]
+  if not category or not state.categories[category] then
+    return false, nil
+  end
+  local force = entity.force
+  if not (force and force.valid and player.force.is_enemy(force)) then
+    return false, nil
+  end
+  return true, category
+end
+
 -- Lines follow both ends automatically and die with the character, so they are recreated on demand.
 local function ensure_line(player, entry, entity, character, cache)
   if not cache.show_lines or not character then
@@ -287,13 +333,39 @@ local function create_overlays(player, entity, category, cache)
   return entry
 end
 
-local function refresh_player(player, force_rescan)
-  local state = player_state(player.index)
-  if not state.enabled or not player.connected then
-    clear_overlays(state)
-    return
+local function sync_overlays(player, state, entities, character, cache)
+  local seen = {}
+  local overlays = state.overlays
+  for i = 1, #entities do
+    local entity = entities[i]
+    local ok, category = entity_matches_filters(player, entity, state)
+    if ok then
+      local unit = entity.unit_number
+      if unit then
+        seen[unit] = true
+        local entry = overlays[unit]
+        if not entry then
+          entry = create_overlays(player, entity, category, cache)
+          if entry then
+            overlays[unit] = entry
+          end
+        end
+        if entry then
+          ensure_line(player, entry, entity, character, cache)
+        end
+      end
+    end
   end
 
+  for unit, entry in pairs(overlays) do
+    if not seen[unit] then
+      destroy_entry(entry)
+      overlays[unit] = nil
+    end
+  end
+end
+
+local function player_position_and_character(player)
   local character = player.character
   local position = player.position
   local surface = player.surface
@@ -303,7 +375,97 @@ local function refresh_player(player, force_rescan)
   else
     character = nil
   end
+  return position, surface, character
+end
 
+-- Factorio has no continuous mouse world position. Anchors, in order:
+-- 1) where the player is currently shooting (shooting_state.position)
+-- 2) player.selected (entity under the cursor)
+local function find_nearest_at(player, state, surface, center, radius, cache)
+  local forces = enemy_forces_for(player, state)
+  if #forces == 0 or radius < 0 then
+    return nil
+  end
+  local found = surface.find_entities_filtered({
+    position = center,
+    radius = radius,
+    type = cache.types,
+    force = forces,
+  })
+  local best
+  local best_d2
+  local cx, cy = center.x, center.y
+  for i = 1, #found do
+    local entity = found[i]
+    local ok = entity_matches_filters(player, entity, state)
+    if ok then
+      local p = entity.position
+      local dx = p.x - cx
+      local dy = p.y - cy
+      local d2 = dx * dx + dy * dy
+      if not best_d2 or d2 < best_d2 then
+        best = entity
+        best_d2 = d2
+      end
+    end
+  end
+  return best
+end
+
+-- Returns aim MapPosition, surface, and whether the aim came from active shooting.
+local function get_aim_anchor(player, surface)
+  local ss = player.shooting_state
+  if ss and ss.state and ss.state ~= defines.shooting.not_shooting and ss.position then
+    return ss.position, surface, true
+  end
+  local selected = player.selected
+  if selected and selected.valid then
+    return selected.position, selected.surface, false
+  end
+  return nil, nil, false
+end
+
+local function refresh_hover(player, state)
+  ensure_category_overrides(player, state)
+  local cache = get_render_cache(player, state)
+  if #cache.types == 0 then
+    clear_overlays(state)
+    return
+  end
+
+  local _, surface, character = player_position_and_character(player)
+  local entities = {}
+  local selected = player.selected
+  local snap_radius = get_hover_radius(player, state)
+  local aim, aim_surface, from_shooting = get_aim_anchor(player, surface)
+
+  if snap_radius <= 0 then
+    -- Exact hover: matching selected entity, or (while shooting) nearest at the aim point.
+    if selected and selected.valid then
+      local ok = entity_matches_filters(player, selected, state)
+      if ok then
+        entities[1] = selected
+      end
+    end
+    if not entities[1] and from_shooting and aim and aim_surface then
+      -- Small fuzz so the shot aim point can lock a worm/turret without a snap slider.
+      local nearest = find_nearest_at(player, state, aim_surface, aim, 0.75, cache)
+      if nearest then
+        entities[1] = nearest
+      end
+    end
+  elseif aim and aim_surface then
+    local nearest = find_nearest_at(player, state, aim_surface, aim, snap_radius, cache)
+    if nearest then
+      entities[1] = nearest
+    end
+  end
+
+  sync_overlays(player, state, entities, character, cache)
+end
+
+local function refresh_area(player, state, force_rescan)
+  local position, surface, character = player_position_and_character(player)
   local cache = get_render_cache(player, state)
   if #cache.types == 0 then
     clear_overlays(state)
@@ -345,45 +507,33 @@ local function refresh_player(player, force_rescan)
   state.last_y = y
   state.last_surface_index = surface_index
 
-  local seen = {}
   local entities = surface.find_entities_filtered({
     position = position,
     radius = cache.radius,
     type = cache.types,
     force = forces,
   })
+  sync_overlays(player, state, entities, character, cache)
+end
 
-  local overlays = state.overlays
-  for i = 1, #entities do
-    local entity = entities[i]
-    if entity.valid then
-      local category = CATEGORY_BY_TYPE[entity.type]
-      local unit = entity.unit_number
-      if category and unit and state.categories[category] then
-        seen[unit] = true
-        local entry = overlays[unit]
-        if not entry then
-          entry = create_overlays(player, entity, category, cache)
-          if entry then
-            overlays[unit] = entry
-          end
-        end
-        if entry then
-          ensure_line(player, entry, entity, character, cache)
-        end
-      end
-    end
+local function refresh_player(player, force_rescan)
+  local state = player_state(player.index)
+  if not state.enabled or not player.connected then
+    clear_overlays(state)
+    return
   end
 
-  for unit, entry in pairs(overlays) do
-    if not seen[unit] then
-      destroy_entry(entry)
-      overlays[unit] = nil
-    end
+  ensure_category_overrides(player, state)
+  if get_display_mode(player, state) == "hover" then
+    refresh_hover(player, state)
+  else
+    refresh_area(player, state, force_rescan)
   end
 end
 
-local function any_enabled()
+local function any_tick_refresh_needed()
+  -- Must not touch `game` — called from on_load where it is nil.
+  -- Hover also ticks: aim point (shooting_state) changes without selection events.
   for _, state in pairs(storage.players) do
     if state.enabled then
       return true
@@ -402,7 +552,7 @@ local function on_tick()
 end
 
 local function sync_tick_handler()
-  if any_enabled() then
+  if any_tick_refresh_needed() then
     script.on_nth_tick(UPDATE_NTH_TICK, on_tick)
   else
     script.on_nth_tick(UPDATE_NTH_TICK, nil)
@@ -423,6 +573,22 @@ local function sync_panel_enabled(player, enabled)
   end
 end
 
+local function ensure_top_button(player)
+  local flow = mod_gui.get_button_flow(player)
+  local button = flow[TOP_BUTTON_NAME]
+  if not button then
+    button = flow.add({
+      type = "sprite-button",
+      name = TOP_BUTTON_NAME,
+      style = mod_gui.button_style,
+      tooltip = { "atmos-enemy-range.open-settings" },
+      tags = { aerv = "panel-button" },
+    })
+  end
+  local state = player_state(player.index)
+  button.sprite = settings_sprite_for_mode(get_display_mode(player, state))
+end
+
 local function set_enabled(player, enabled)
   local state = player_state(player.index)
   state.enabled = not not enabled
@@ -430,6 +596,7 @@ local function set_enabled(player, enabled)
   if not state.style then
     state.style = player.mod_settings["atmos-enemy-range-style"].value
   end
+  get_display_mode(player, state)
   player.set_shortcut_toggled("atmos-enemy-range-toggle", state.enabled)
   if not state.enabled then
     invalidate_visuals(player, state)
@@ -439,6 +606,7 @@ local function set_enabled(player, enabled)
   end
   sync_tick_handler()
   sync_panel_enabled(player, state.enabled)
+  ensure_top_button(player)
 end
 
 local function toggle_enabled(player)
@@ -460,6 +628,7 @@ local function build_panel(player)
   if not state.style then
     state.style = player.mod_settings["atmos-enemy-range-style"].value
   end
+  local mode = get_display_mode(player, state)
   state.panel_open = true
 
   local frame = player.gui.screen.add({
@@ -477,6 +646,71 @@ local function build_panel(player)
     state = state.enabled,
   })
   enabled_box.tags = { aerv = "enabled" }
+
+  frame.add({
+    type = "label",
+    caption = { "atmos-enemy-range.mode-label" },
+  })
+
+  local mode_row = frame.add({
+    type = "flow",
+    name = "mode_row",
+    direction = "horizontal",
+  })
+  local area_btn = mode_row.add({
+    type = "sprite-button",
+    name = "mode_area",
+    sprite = "virtual-signal/atmos-enemy-range-mode-area",
+    tooltip = { "atmos-enemy-range.mode-area-tooltip" },
+    tags = { aerv = "mode", mode = "area" },
+  })
+  area_btn.toggled = mode == "area"
+  local hover_btn = mode_row.add({
+    type = "sprite-button",
+    name = "mode_hover",
+    sprite = "virtual-signal/atmos-enemy-range-mode-hover",
+    tooltip = { "atmos-enemy-range.mode-hover-tooltip" },
+    tags = { aerv = "mode", mode = "hover" },
+  })
+  hover_btn.toggled = mode == "hover"
+  mode_row.add({
+    type = "label",
+    caption = { "atmos-enemy-range.mode-" .. mode },
+  })
+
+  local hover_radius = get_hover_radius(player, state)
+  frame.add({
+    type = "label",
+    name = "hover_radius_label",
+    caption = { "atmos-enemy-range.hover-radius-label" },
+    tooltip = { "atmos-enemy-range.hover-radius-tooltip" },
+  })
+  local hover_radius_row = frame.add({
+    type = "flow",
+    name = "hover_radius_row",
+    direction = "horizontal",
+  })
+  local hover_slider = hover_radius_row.add({
+    type = "slider",
+    name = "hover_radius_slider",
+    minimum_value = 0,
+    maximum_value = 32,
+    value = hover_radius,
+    value_step = 0.5,
+    discrete_slider = true,
+    discrete_values = true,
+    tooltip = { "atmos-enemy-range.hover-radius-tooltip" },
+    tags = { aerv = "hover-radius" },
+  })
+  hover_slider.style.minimal_width = 180
+  hover_radius_row.add({
+    type = "label",
+    name = "hover_radius_value",
+    caption = format_hover_radius(hover_radius),
+  })
+  -- Slider only applies in Hover mode; keep visible but note via tooltip.
+  hover_radius_row.enabled = mode == "hover"
+  frame.hover_radius_label.enabled = mode == "hover"
 
   frame.add({
     type = "label",
@@ -565,26 +799,25 @@ local function toggle_panel(player)
   end
 end
 
-local function ensure_top_button(player)
-  local flow = mod_gui.get_button_flow(player)
-  local button = flow[TOP_BUTTON_NAME]
-  if not button then
-    button = flow.add({
-      type = "sprite-button",
-      name = TOP_BUTTON_NAME,
-      style = mod_gui.button_style,
-      tooltip = { "atmos-enemy-range.open-settings" },
-      tags = { aerv = "panel-button" },
-    })
-  end
-  button.sprite = "virtual-signal/atmos-enemy-range-settings-button"
-end
-
 local function restyle_player(player)
   local state = player_state(player.index)
   invalidate_visuals(player, state)
+  ensure_top_button(player)
   if state.enabled then
     refresh_player(player, true)
+  end
+  sync_tick_handler()
+end
+
+local function set_display_mode(player, mode)
+  if mode ~= "area" and mode ~= "hover" then
+    return
+  end
+  local state = player_state(player.index)
+  state.display_mode = mode
+  restyle_player(player)
+  if state.panel_open then
+    build_panel(player)
   end
 end
 
@@ -642,6 +875,18 @@ script.on_event(defines.events.on_lua_shortcut, function(event)
   end
 end)
 
+script.on_event(defines.events.on_selected_entity_changed, function(event)
+  local player = game.get_player(event.player_index)
+  if not player then
+    return
+  end
+  local state = storage.players[player.index]
+  if not (state and state.enabled and get_display_mode(player, state) == "hover") then
+    return
+  end
+  refresh_hover(player, state)
+end)
+
 script.on_event(defines.events.on_gui_checked_state_changed, function(event)
   local element = event.element
   if not (element and element.valid and element.tags and element.tags.aerv) then
@@ -679,6 +924,27 @@ script.on_event(defines.events.on_gui_selection_state_changed, function(event)
   restyle_player(player)
 end)
 
+script.on_event(defines.events.on_gui_value_changed, function(event)
+  local element = event.element
+  if not (element and element.valid and element.tags and element.tags.aerv == "hover-radius") then
+    return
+  end
+  local player = game.get_player(event.player_index)
+  if not player then
+    return
+  end
+  local state = player_state(player.index)
+  state.hover_radius = element.slider_value
+  local panel = player.gui.screen[PANEL_NAME]
+  if panel and panel.hover_radius_row and panel.hover_radius_row.hover_radius_value then
+    panel.hover_radius_row.hover_radius_value.caption = format_hover_radius(state.hover_radius)
+  end
+  sync_tick_handler()
+  if state.enabled then
+    refresh_player(player, true)
+  end
+end)
+
 script.on_event(defines.events.on_gui_click, function(event)
   local element = event.element
   if not (element and element.valid and element.tags and element.tags.aerv) then
@@ -690,6 +956,8 @@ script.on_event(defines.events.on_gui_click, function(event)
   end
   if element.tags.aerv == "panel-button" then
     toggle_panel(player)
+  elseif element.tags.aerv == "mode" and element.tags.mode then
+    set_display_mode(player, element.tags.mode)
   elseif element.tags.aerv == "close" then
     destroy_panel(player)
   elseif element.tags.aerv == "refresh" then
@@ -714,6 +982,10 @@ script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
   local state = player_state(player.index)
   if event.setting == "atmos-enemy-range-style" then
     state.style = player.mod_settings["atmos-enemy-range-style"].value
+  elseif event.setting == "atmos-enemy-range-display-mode" then
+    state.display_mode = player.mod_settings["atmos-enemy-range-display-mode"].value
+  elseif event.setting == "atmos-enemy-range-hover-radius" then
+    state.hover_radius = player.mod_settings["atmos-enemy-range-hover-radius"].value
   elseif event.setting == "atmos-enemy-range-show-lines" then
     state.show_lines = player.mod_settings["atmos-enemy-range-show-lines"].value
   else

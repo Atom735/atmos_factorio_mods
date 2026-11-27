@@ -97,7 +97,8 @@ def build_mod(mod: Path, check: bool) -> bool:
             print(f"OUTDATED {path.relative_to(ROOT)}")
             ok = False
         else:
-            path.write_text(content, encoding="utf-8", newline="\n")
+            # newline= needs Python 3.10+; normalize manually for 3.8/3.9.
+            path.write_text(content.replace("\r\n", "\n"), encoding="utf-8")
             print(f"Built {path.relative_to(ROOT)}")
     return ok
 

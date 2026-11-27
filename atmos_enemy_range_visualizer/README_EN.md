@@ -1,11 +1,13 @@
 # Atmos Enemy Range Visualizer
 
-Factorio **2.1** mod that draws attack-range circles around **enemy** worms, turrets, and artillery — similar in spirit to [Gun Range Visualizer](https://mods.factorio.com/mod/gun-range-visualizer), but for hostile defenses.
+Factorio **2.1** mod that draws attack-range circles around **enemy** worms, turrets, and artillery — similar in spirit to [Gun Range Visualizer](https://mods.factorio.com/mod/gun-range-visualizer), but for hostile defenses. The optional **Hover** mode works like the classic [Range Indicators](https://mods.factorio.com/mod/rangeindicators_ht) mod: show range only for the enemy under the cursor.
 
 ## Features
 
 - Toggle via shortcut bar or **Ctrl+Shift+R**
-- Settings panel: **Ctrl+Shift+E** or the worm button (gear badge) in the mod button bar (enable, style, lines, category filters)
+- Settings panel: **Ctrl+Shift+E** or the worm button (gear badge) in the mod button bar (enable, mode, style, lines, category filters)
+- Display modes: **Area** (all nearby enemy ranges) or **Hover** (selected enemy under the cursor — like [Range Indicators](https://mods.factorio.com/mod/rangeindicators_ht))
+- Hover snap radius: `0` = exact hover; above `0` = nearest matching enemy near the cursor (slider in the panel)
 - Styles: **filled**, **outline**, **filled + outline**
 - Separate colors for worms / ammo / electric / fluid / artillery (Mod settings)
 - Multiplayer-friendly: each player sees only their own overlays
