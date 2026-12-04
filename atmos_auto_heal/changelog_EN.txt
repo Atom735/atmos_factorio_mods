@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.3
+Date: 2026-12-04
+  Compatibility:
+    - Space Exploration medpacks (se-medpack … se-medpack-4) are detected again; SE converts them to throw capsules, which the scanner now includes when they heal.
+---------------------------------------------------------------------------------------------------
 Version: 1.1.2
 Date: 2026-11-27
   Features:

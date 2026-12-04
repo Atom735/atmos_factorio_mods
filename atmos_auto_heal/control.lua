@@ -28,6 +28,16 @@ local function find_heal_amount(node, visited)
   return total
 end
 
+-- Space Exploration converts medpacks from use-on-self to throw (friend heal via script),
+-- but they still carry a negative damage amount we can read for auto-heal.
+local function is_self_heal_capsule(action)
+  if type(action) ~= "table" or not action.attack_parameters then
+    return false
+  end
+  local action_type = action.type
+  return action_type == "use-on-self" or action_type == "throw"
+end
+
 local function scan_heal_items()
   heal_items = {}
   heal_order = {}
@@ -35,7 +45,7 @@ local function scan_heal_items()
     local ok, action = pcall(function()
       return proto.capsule_action
     end)
-    if ok and action and action.type == "use-on-self" and action.attack_parameters then
+    if ok and is_self_heal_capsule(action) then
       local params = action.attack_parameters
       local heal = find_heal_amount(params, {})
       if heal > 0 then
