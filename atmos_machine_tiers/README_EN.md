@@ -2,10 +2,11 @@
 
 Upgrade tiers for production machines, in the spirit of Atmos Shotgun Tiers.
 
-- Covers every **assembling-machine** (assemblers, chemical plant, oil refinery, centrifuge, Space Age machines, modded ones), **furnace**, **mining-drill** (mining drills, big mining drill, pumpjack) and **offshore pumps**; **labs** optionally.
+- Covers every **assembling-machine** (assemblers, chemical plant, oil refinery, centrifuge, Space Age / Space Exploration and other modded machines), **furnace**, **mining-drill** (mining drills, big mining drill, pumpjack) and **offshore pumps**; **labs** optionally.
+- Compatible with **Space Exploration** (fractional void energy_usage, machines that disallow modules).
 - Tier N+1 is crafted from **5** machines of tier N (count configurable). Recipes unlock together with the base machine.
 - Defaults per tier: **+100% speed**, **+1 module slot**, **+100% energy use** (pollution scales with energy). Tier 2 = 2× speed, tier 5 = 5× speed.
-- Machines keep their original graphics; a tier digit (★ for the master tier) is drawn in the top-right corner. Item icons get the same badge.
+- Machines keep their original graphics; a tier digit (★ for the master tier) is drawn in the top-right corner. Item icons (including blueprint / alt-mode) get the same badge.
 - Tiers form an upgrade chain, so the upgrade planner and fast-replace work.
 
 ## Settings

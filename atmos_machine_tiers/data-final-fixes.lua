@@ -54,7 +54,30 @@ end
 
 local ENERGY_PREFIX = { [""] = 1, k = 1e3, M = 1e6, G = 1e9, T = 1e12, P = 1e15 }
 
+-- Keep fractional watts (e.g. Space Exploration void machines use 0.1W).
+local function format_energy(amount, unit)
+  if amount >= 1e15 then
+    return string.format("%.10gP%s", amount / 1e15, unit)
+  elseif amount >= 1e12 then
+    return string.format("%.10gT%s", amount / 1e12, unit)
+  elseif amount >= 1e9 then
+    return string.format("%.10gG%s", amount / 1e9, unit)
+  elseif amount >= 1e6 then
+    return string.format("%.10gM%s", amount / 1e6, unit)
+  elseif amount >= 1e3 then
+    return string.format("%.10gk%s", amount / 1e3, unit)
+  end
+  return string.format("%.10g%s", amount, unit)
+end
+
 local function scale_energy(value, factor)
+  if type(value) == "number" then
+    local amount = value * factor
+    if value > 0 and amount <= 0 then
+      return value
+    end
+    return amount
+  end
   if type(value) ~= "string" then
     return value
   end
@@ -62,8 +85,16 @@ local function scale_energy(value, factor)
   if not number then
     return value
   end
-  local amount = tonumber(number) * ENERGY_PREFIX[prefix] * factor
-  return string.format("%.0f%s", amount, unit)
+  local base = tonumber(number) * ENERGY_PREFIX[prefix]
+  local amount = base * factor
+  -- Factorio requires energy_usage > 0; never round a positive value down to 0W.
+  if base > 0 and amount <= 0 then
+    return value
+  end
+  if amount <= 0 then
+    return value
+  end
+  return format_energy(amount, unit)
 end
 
 local function scale_emissions(energy_source, factor)
@@ -82,27 +113,60 @@ local function tier_badge(tier)
   return "__base__/graphics/icons/signal/signal_" .. tier .. ".png"
 end
 
-local function tier_icons(proto, tier)
-  local icons = {}
-  if proto.icons then
-    for _, layer in ipairs(proto.icons) do
-      icons[#icons + 1] = table.deepcopy(layer)
+local function tier_badge_layer(tier)
+  return {
+    icon = tier_badge(tier),
+    icon_size = 64,
+    scale = 0.25,
+    shift = { 8, -8 },
+  }
+end
+
+local function build_icons_from(icon, icon_size, icons, tier)
+  local layers = {}
+  if icons then
+    for _, layer in ipairs(icons) do
+      layers[#layers + 1] = table.deepcopy(layer)
     end
-  elseif proto.icon then
-    icons[1] = { icon = proto.icon, icon_size = proto.icon_size or 64 }
+  elseif icon then
+    layers[1] = { icon = icon, icon_size = icon_size or 64 }
   else
     return nil
   end
-  icons[#icons + 1] = { icon = tier_badge(tier), icon_size = 64, scale = 0.25, shift = { 8, -8 } }
-  return icons
+  layers[#layers + 1] = tier_badge_layer(tier)
+  return layers
+end
+
+local function tier_icons(proto, tier)
+  return build_icons_from(proto.icon, proto.icon_size, proto.icons, tier)
+end
+
+local function clear_icon_keys(proto)
+  proto.icon = nil
+  proto.icon_size = nil
+  proto.icon_mipmaps = nil
+  proto.icons = nil
+  proto.dark_background_icon = nil
+  proto.dark_background_icon_size = nil
+  proto.dark_background_icons = nil
 end
 
 local function apply_icons(proto, tier)
   local icons = tier_icons(proto, tier)
-  if icons then
-    proto.icon = nil
-    proto.icon_size = nil
-    proto.icons = icons
+  if not icons then
+    return
+  end
+  -- Blueprints / alt-mode prefer dark_background_* when present; keep the badge there too.
+  local dark_icons = build_icons_from(
+    proto.dark_background_icon,
+    proto.dark_background_icon_size,
+    proto.dark_background_icons,
+    tier
+  )
+  clear_icon_keys(proto)
+  proto.icons = icons
+  if dark_icons then
+    proto.dark_background_icons = dark_icons
   end
 end
 
@@ -163,6 +227,25 @@ local function unlocking_technologies(recipe_name)
   return list
 end
 
+-- Factorio default for missing allowed_effects is "no effects are allowed".
+local function allows_module_effects(proto)
+  local effects = proto.allowed_effects
+  if type(effects) ~= "table" then
+    return false
+  end
+  -- Array form: { "speed", "consumption", ... }
+  if effects[1] ~= nil then
+    return true
+  end
+  -- Dict form: { speed = true, productivity = false, ... }
+  for _, allowed in pairs(effects) do
+    if allowed then
+      return true
+    end
+  end
+  return false
+end
+
 local function make_entity(base, spec, tier, item_name)
   local proto = table.deepcopy(base)
   proto.name = tier_name(base.name, tier)
@@ -182,15 +265,16 @@ local function make_entity(base, spec, tier, item_name)
   end
 
   local energy_factor = multiplier(ENERGY_STEP, tier)
-  proto.energy_usage = scale_energy(proto.energy_usage, energy_factor)
+  if proto.energy_usage ~= nil then
+    proto.energy_usage = scale_energy(proto.energy_usage, energy_factor)
+  end
   if SCALE_POLLUTION then
     scale_emissions(proto.energy_source, energy_factor)
   end
 
-  -- An explicit empty allowed_effects forbids modules; slots there fail prototype setup.
-  local effects = proto.allowed_effects
-  local effects_allowed = type(effects) ~= "table" or next(effects) ~= nil
-  if MODULE_STEP > 0 and not spec.no_modules and effects_allowed then
+  -- allowed_effects nil/empty means no effects (Factorio default). Slots without
+  -- effects fail prototype setup; quality_affects_module_slots has the same rule.
+  if MODULE_STEP > 0 and not spec.no_modules and allows_module_effects(proto) then
     proto.module_slots = (proto.module_slots or 0) + MODULE_STEP * (tier - 1)
   end
   return proto

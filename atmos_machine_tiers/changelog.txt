@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.0.3
+Date: 2026-12-04
+  Compatibility:
+    - Space Exploration support: fractional energy_usage (e.g. se-big-turbine), no module slots when allowed_effects is missing/empty (e.g. se-electric-boiler).
+    - Поддержка Space Exploration: дробный energy_usage (например se-big-turbine), без слотов модулей при пустом/отсутствующем allowed_effects (например se-electric-boiler).
+  Bugfixes:
+    - Tier overlay is drawn on entity ghosts (blueprint placement); previously only real entities got the badge.
+    - Tier badge also applied to dark_background item icons used in alt-mode.
+    - Оверлей тира рисуется на призраках (постановка из чертежа); раньше бейдж был только у реальных зданий.
+    - Значок тира также добавляется в dark_background-иконки предметов для alt-mode.
+---------------------------------------------------------------------------------------------------
 Version: 1.0.1
 Date: 2026-11-12
   Bugfixes:

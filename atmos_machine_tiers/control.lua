@@ -13,6 +13,18 @@ local function tier_of(name)
   return tier
 end
 
+local function entity_proto_name(entity)
+  if entity.type == "entity-ghost" then
+    return entity.ghost_name
+  end
+  return entity.name
+end
+
+local function entity_selection_box(entity)
+  local proto = entity.type == "entity-ghost" and entity.ghost_prototype or entity.prototype
+  return proto.selection_box
+end
+
 local function tier_entity_names()
   local names = {}
   for name in pairs(prototypes.entity) do
@@ -34,12 +46,12 @@ local function draw_badge(entity)
   if not (entity and entity.valid) then
     return
   end
-  local tier = tier_of(entity.name)
+  local tier = tier_of(entity_proto_name(entity))
   if not tier or not settings.global["atmos-machine-tiers-overlay"].value then
     return
   end
   local scale = settings.global["atmos-machine-tiers-overlay-scale"].value
-  local box = entity.prototype.selection_box
+  local box = entity_selection_box(entity)
   local inset = 0.35 * scale
   rendering.draw_sprite({
     sprite = badge_sprite(tier),
@@ -60,6 +72,9 @@ local function redraw_all()
   end
   for _, surface in pairs(game.surfaces) do
     for _, entity in pairs(surface.find_entities_filtered({ name = names })) do
+      draw_badge(entity)
+    end
+    for _, entity in pairs(surface.find_entities_filtered({ ghost_name = names })) do
       draw_badge(entity)
     end
   end
